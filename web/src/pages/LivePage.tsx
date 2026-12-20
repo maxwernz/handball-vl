@@ -1,19 +1,22 @@
 import { useRef, useState } from 'react';
+import { useIsFetching, useQueryClient } from '@tanstack/react-query';
+import { refreshLive } from '../lib/liveRefresh.ts';
+import { Icon } from '../components/Icon.tsx';
 import { Link } from 'react-router';
 import type { Game, MatchEvent } from '../../../shared/types.ts';
 import { useLiveSchedule, useMeta } from '../api.ts';
-import { GENDER_LABEL, genderLookup, leagueGender, splitByGender, useGender } from '../lib/gender.ts';
+import { GENDER_LABEL, genderLookup, leagueGender, splitByGender, setGender, useGender } from '../lib/gender.ts';
 import { storage } from '../lib/storage.ts';
 import { TeamLogo } from '../components/TeamLogo.tsx';
 import { Empty, ErrorBox, Loading, LiveBadge, Section, TextLink, useChanges } from '../components/ui.tsx';
 import { colorStyle, useTeamColors } from '../lib/colors.ts';
-import { formatTime } from '../lib/format.ts';
+import { formatTime, leagueLabel } from '../lib/format.ts';
 import { applyTickerResult, liveScore, useConference, type LiveGame } from '../lib/liveTicker.ts';
 
 /** Break between the halves, to place events of different games on one time line. */
 const HALFTIME_MS = 15 * 60_000;
 
-function ScoreCard({ game, ticker }: { game: Game; ticker: LiveGame | undefined }) {
+function ScoreCard({ game, ticker, league }: { league: string; game: Game; ticker: LiveGame | undefined }) {
   const score = liveScore(game, ticker) ?? game;
   const status = applyTickerResult(game, ticker).status;
   const live = status === 'live';
@@ -22,16 +25,17 @@ function ScoreCard({ game, ticker }: { game: Game; ticker: LiveGame | undefined 
     <div className="flex items-center gap-2">
       <TeamLogo teamId={id} name={name} size={24} />
       <span className="min-w-0 flex-1 truncate text-sm font-medium">{name}</span>
-      <span key={goals} className={`tabular inline-block text-lg font-bold ${live ? 'text-(--color-live)' : 'text-(--color-ink-3)'} ${goals ? 'goal-flash' : ''}`}>
+      <span key={goals} className={`tabular inline-block text-xl font-bold ${live ? 'text-(--color-live)' : 'text-(--color-ink-3)'} ${goals ? 'goal-flash' : ''}`}>
         {status !== 'scheduled' ? (value ?? '–') : '–'}
       </span>
     </div>
   );
   return (
-    <Link to={`/spiel/${game.id}`} className="live-scorecard card block p-4 transition hover:border-(--color-brand)">
-      <div className="mb-2 flex items-center justify-between text-xs text-(--color-ink-3)">
+    <Link to={`/spiel/${game.id}`} data-live={live} className="live-scorecard card block p-4 transition hover:border-(--color-brand)">
+      <div className="mb-3 flex items-center justify-between gap-2 text-xs text-(--color-ink-3)">
         {live ? <LiveBadge small /> : status === 'finished' ? <span className="font-semibold">Endstand</span> : <span>Anwurf {formatTime(game.date)} Uhr</span>}
-        <span>{live && 'phase' in score ? score.phase : status === 'scheduled' ? 'gleich' : ''}</span>
+        <span className="min-w-0 flex-1 truncate font-medium">{league}</span>
+        {live && 'phase' in score && <span className="shrink-0 font-semibold text-(--color-live)">{score.phase}</span>}
       </div>
       <div className="space-y-1.5">
         {team(game.homeId, game.home, score.homeGoals)}
@@ -116,23 +120,43 @@ export function LivePage() {
   const leagueOptions = (meta?.leagues ?? []).filter((l) => gender === 'all' || leagueGender(l) === gender);
   const league = leagueOptions.find((l) => l.short === leagueShort) ?? null;
   const games = allGames.filter((g) => (league ? g.leagueId === league.id : gender === 'all' || genderOf(g.leagueId) === gender));
+  const priority = { live: 0, scheduled: 1, finished: 2 };
+  games.sort((a, b) => priority[a.status] - priority[b.status] || a.ts - b.ts);
   const sections = splitByGender(games, (g) => genderOf(g.leagueId), gender);
   const candidates = games.filter((g) => g.status === 'live');
   const tickers = useConference(candidates) ?? new Map<number, LiveGame>();
   const running = candidates.filter((g) => applyTickerResult(g, tickers.get(g.id)).status === 'live');
+  const hiddenLive = allGames.filter((g) => g.status === 'live' && !games.includes(g)).length;
   const upcoming = games.filter((g) => g.status === 'scheduled');
   const counts = new Map<number, number>();
   for (const g of allGames) counts.set(g.leagueId, (counts.get(g.leagueId) ?? 0) + 1);
+  const client = useQueryClient();
+  const refreshing = useIsFetching({ queryKey: ['games', meta?.season, 'live'] }) > 0;
+  const labels = new Map(leagueOptions.map((item) => [item.id, leagueLabel(item.short)]));
   const heading = <>
-    <div className="page-heading"><div><p className="page-eyebrow">Das Spielgeschehen</p><h1 className="page-title">Live-Konferenz</h1><p className="page-subtitle">Laufende Spiele, die nächsten Anwürfe und aktuelle Endstände.</p></div></div>
-    <label className="mb-5 block max-w-md text-xs font-semibold">Liga
-      <select className="field mt-2" value={league?.short ?? 'all'} onChange={(e) => setLeagueShort(e.target.value)}>
+    <div className="page-heading">
+      <div>
+        <p className="page-eyebrow">Handball BW · Heute</p>
+        <h1 className="page-title">Live-Konferenz</h1>
+      </div>
+      <button className="button-secondary" disabled={refreshing} aria-label="Spielstände aktualisieren"
+        onClick={() => void refreshLive(client)}>
+        <Icon name="refresh" size={18} className={refreshing ? 'motion-safe:animate-spin' : ''} />
+        <span className="button-label">Aktualisieren</span>
+      </button>
+    </div>
+    <label className="mb-5 block max-w-md text-xs font-semibold"><span className="sr-only">Liga</span>
+      <select className="field" value={league?.short ?? 'all'} onChange={(e) => setLeagueShort(e.target.value)}>
         <option value="all">{gender === 'all' ? 'Alle Ligen' : `Alle ${GENDER_LABEL[gender]}-Ligen`}</option>
         {splitByGender(leagueOptions, leagueGender).map((section) => <optgroup key={section.gender ?? 'other'} label={section.gender ? GENDER_LABEL[section.gender] : 'Weitere'}>
           {section.items.map((l) => <option key={l.id} value={l.short}>{l.name}{counts.get(l.id) ? ` (${counts.get(l.id)})` : ''}</option>)}
         </optgroup>)}
       </select>
     </label>
+    {hiddenLive > 0 && <div className="status-notice">
+      {hiddenLive} {hiddenLive === 1 ? 'Live-Spiel ausgeblendet' : 'Live-Spiele ausgeblendet'} · {' '}
+      <button className="text-action" onClick={() => { setLeagueShort('all'); setGender('all'); }}>Alle Filter zurücksetzen</button>
+    </div>}
   </>;
   if (isPending) return <>{heading}<Loading /></>;
   if (error) return <>{heading}<ErrorBox error={error} /></>;
@@ -151,7 +175,7 @@ export function LivePage() {
             {gender === 'all' && sections.length > 1 && <h3 className="gender-heading">{section.gender ? GENDER_LABEL[section.gender] : 'Weitere'}<span>{section.items.length}</span></h3>}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {section.items.map((g) => (
-                <ScoreCard key={g.id} game={g} ticker={tickers.get(g.id)} />
+                <ScoreCard key={g.id} game={g} league={labels.get(g.leagueId) ?? ''} ticker={tickers.get(g.id)} />
               ))}
             </div>
           </div>
@@ -161,7 +185,7 @@ export function LivePage() {
         <Section title="Alle Tore">
           <Feed games={running} tickers={tickers} />
           <p className="mt-2 px-1 text-xs text-(--color-ink-3)">
-            Aus den h4a-Tickern der laufenden Spiele; die Reihenfolge zwischen den Spielen ist ungefähr.
+            Die Reihenfolge der Tore aus verschiedenen Spielen ist geschätzt.
           </p>
         </Section>
       )}

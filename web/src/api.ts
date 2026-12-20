@@ -21,6 +21,7 @@ import type {
 } from '../../shared/types.ts';
 import { useSeason } from './lib/season.tsx';
 import { applyTickerResult, type LiveGame } from './lib/liveTicker.ts';
+import { listenForResume } from './lib/liveRefresh.ts';
 import { requestJSON } from './lib/requests.ts';
 import { leagueOrder } from './lib/format.ts';
 
@@ -30,7 +31,7 @@ async function get<T>(path: string): Promise<T> {
   return requestJSON<T>(`${BASE}api/${path}.json`, { cache: 'no-cache' });
 }
 
-const LIVE_POLL_MS = 20_000;
+const LIVE_POLL_MS = 12_000;
 const POLL_MS = 5 * 60_000;
 
 /** Polls fast while any of the games is running or about to start. */
@@ -41,7 +42,8 @@ export function pollInterval(games: Game[] | undefined) {
 
 /** The published status is a snapshot; recompute it against the current time. */
 function refresh(game: Game): Game {
-  const status = gameStatus(game);
+  // Some leagues publish the token before the first score or live flag.
+  const status = gameStatus(game.tickerToken && game.homeGoals == null ? { ...game, liveFlag: true } : game);
   return status === game.status ? game : { ...game, status };
 }
 
@@ -61,7 +63,7 @@ async function liveRequest(url: string) {
   leagueRequestQueue = turn.catch(() => {});
   await turn;
   if (Date.now() < sourceBackoffUntil) throw new Error('Live-Daten werden später erneut geladen.');
-  try { return await requestJSON<LeagueResponse[]>(url); }
+  try { return await requestJSON<LeagueResponse[]>(url, { cache: 'no-store' }); }
   catch (error) {
     if (error instanceof Error && 'status' in error && error.status === 429) sourceBackoffUntil = Date.now() + POLL_MS;
     throw error;
@@ -83,14 +85,14 @@ interface LiveLeague {
 function cachedGame(client: QueryClient, season: number, game: Game): Game {
   const official = !game.liveFlag && game.homePoints != null && game.guestPoints != null && game.homePoints + game.guestPoints === 2;
   const fields = official ? undefined : client.getQueryData<LiveLeague>(['h4a', season, game.leagueId])?.games.get(game.id);
-  const next = withToken(refresh(fields ? { ...game, ...fields } : game));
+  const next = refresh(withToken(fields ? { ...game, ...fields } : game));
   return applyTickerResult(next, next.tickerToken ? client.getQueryData<LiveGame>(['tickerResult', next.tickerToken]) : undefined);
 }
 
 function fetchLive(client: QueryClient, season: number, leagueId: number): Promise<LiveLeague | null> {
   return client.fetchQuery({
     queryKey: ['h4a', season, leagueId],
-    staleTime: 15_000,
+    staleTime: 10_000,
     queryFn: async () => {
       try {
         const data = await liveRequest(leagueUrl(season, leagueId));
@@ -121,7 +123,7 @@ async function withLive(client: QueryClient, season: number, games: Game[], onUp
   const snapshot = (): LiveSnapshot => ({
     games: refreshed.map((g) => {
       const fields = live.get(g.leagueId)?.games.get(g.id);
-      return fields ? finalResult(withToken(refresh({ ...g, ...fields }))) : g;
+      return fields ? finalResult(refresh(withToken({ ...g, ...fields }))) : g;
     }),
     tables: new Map(tables),
   });
@@ -243,7 +245,8 @@ export function useLiveSchedule(includeFinished = false) {
   const [clock, setClock] = useState(Date.now);
   useEffect(() => {
     const timer = window.setInterval(() => setClock(Date.now()), 60_000);
-    return () => window.clearInterval(timer);
+    const stop = listenForResume(() => setClock(Date.now()));
+    return () => { stop(); window.clearInterval(timer); };
   }, []);
   // Rounded to 5 minutes so the query key (and cache entry) stays stable between renders.
   const now = Math.floor(clock / 300_000) * 300_000;

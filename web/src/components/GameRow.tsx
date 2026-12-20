@@ -45,7 +45,7 @@ export function GameRow({
     </>
   );
   return (
-    <Link to={`/spiel/${game.id}`} className="game-row block transition hover:bg-(--color-surface-2)" aria-label={`${game.home} gegen ${game.guest}, ${played ? `${game.homeGoals ?? '–'} zu ${game.guestGoals ?? '–'}` : `Anwurf ${formatTime(game.date)}`} ${game.status === 'live' ? ', live' : game.status === 'finished' ? ', beendet' : ''}${reportNote ? `, ${reportNote}` : ''}`}>
+    <Link to={`/spiel/${game.id}`} data-live={game.status === 'live'} className="game-row block transition hover:bg-(--color-surface-2)" aria-label={`${game.home} gegen ${game.guest}, ${played ? `${game.homeGoals ?? '–'} zu ${game.guestGoals ?? '–'}` : `Anwurf ${formatTime(game.date)}`} ${game.status === 'live' ? ', live' : game.status === 'finished' ? ', beendet' : ''}${reportNote ? `, ${reportNote}` : ''}`}>
       {/* Phones: teams stacked, so full names fit. */}
       <div className="flex items-center gap-3 px-3 py-3 lg:hidden">
         <div className="w-14 shrink-0 text-xs leading-tight text-(--color-ink-3)">{meta}</div>

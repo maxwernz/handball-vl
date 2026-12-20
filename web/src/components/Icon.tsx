@@ -1,5 +1,6 @@
-export type IconName = 'calendar' | 'live' | 'leagues' | 'stats' | 'search' | 'arrow' | 'chevron-left' | 'chevron-right' | 'star' | 'close' | 'check' | 'settings' | 'share';
+export type IconName = 'refresh' | 'calendar' | 'live' | 'leagues' | 'stats' | 'search' | 'arrow' | 'chevron-left' | 'chevron-right' | 'star' | 'close' | 'check' | 'settings' | 'share';
 const paths: Record<IconName, string> = {
+  refresh: 'M20 5v6h-6M4 19v-6h6M20 11a8 8 0 0 0-14-4M4 13a8 8 0 0 0 14 4',
   calendar: 'M8 3v4m8-4v4M4 10h16M5 5h14a1 1 0 0 1 1 1v14H4V6a1 1 0 0 1 1-1Zm3 9h2m4 0h2m-8 3h2',
   live: 'M5 6a9 9 0 0 0 0 12M8 9a5 5 0 0 0 0 6m8-6a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12M12 10v4',
   leagues: 'M8 3h8v5a4 4 0 0 1-8 0V3Zm0 2H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4m-4 1v6m-4 3h8m-6-3h4v3',

@@ -27,7 +27,7 @@ team/       Interne, passwortgeschützte Mannschaftsstatistik unter /intern/ (si
 | Aufstellungen, Tore, 7m, Strafen, Spielverlauf | PDF-Spielberichte, von der Pipeline geparst |
 | Spielberichte als Text | h4a „Robotext“ |
 | Vereinslogos | Vereinsverzeichnis von handball.net |
-| Live-Spielstände | die App fragt während laufender Spiele direkt bei h4a nach (ab 20 s, bei vielen gleichzeitig aktiven Ligen seltener) |
+| Live-Spielstände | die App fragt während laufender Spiele direkt bei h4a nach (ab 12 s, bei vielen gleichzeitig aktiven Ligen seltener) |
 | Live-Ticker | h4a-Ticker-Service, mit dem Token (`gToken`), das h4a während eines getickerten Spiels in den Ligadaten mitliefert |
 
 Der BWHV ist auf der neuen handball.net-Plattform nicht mit Spielbetrieb vertreten. Die Spieldaten kommen
@@ -64,7 +64,7 @@ veröffentlicht nur vorhandene Ligen, behält bei einem Fehler den bisherigen AP
 Datenstand den tatsächlichen Abrufzeitpunkt an. Ein reiner Export macht alte Daten nicht künstlich aktuell.
 
 Die Live-Funktionen (Spielstand, Ticker, Live-Konferenz) fragen nur aus dem Browser des Nutzers und nur für Spiele,
-die gerade angezeigt werden. Ligaanfragen werden mit mindestens 1,5 s Abstand begonnen. Die Konferenz liest die Ticker nacheinander und umso seltener, je mehr Spiele laufen
+die gerade angezeigt werden. Ligaanfragen werden mit mindestens 1,5 s Abstand begonnen. Einzelticker aktualisieren sich alle 10 Sekunden. Die Konferenz startet frühestens nach 12 Sekunden eine neue Runde und liest die Ticker nacheinander und umso seltener, je mehr Spiele laufen
 (höchstens etwa eine Nachrichtenabfrage alle 4 Sekunden); ausgefallene Ticker behalten ihren letzten Stand, eine Ratenbegrenzung beendet den Abrufdurchgang.
 
 Ein explizites Spielende im Ticker bleibt bis zum offiziellen Ergebnis erhalten. Spielzeit wird aus den
@@ -102,9 +102,9 @@ npm run data       # Daten holen und nach web/public/api exportieren
 npm run dev        # App auf http://localhost:5173
 npm run typecheck
 npm test           # Parser (PDF-Spielbericht, Live-Ticker) und Auswertungen gegen gespeicherte Beispiele
-npx playwright install chromium
+npx playwright install chromium webkit
 BASE_PATH=/handball-vl/ npm run build
-npm run test:e2e    # Desktop, 390-px-Handy, 320-px-Dark-Mode; Live-Ende, Navigation, Offline, Barrierefreiheit
+npm run test:e2e    # WebKit-Live-Tests, Desktop, 390-px-Handy, 320-px-Dark-Mode; Live-Ende, Navigation, Offline, Barrierefreiheit
 ```
 
 Die Browser-Tests nutzen den exportierten Datenstand und simulierte Ticker, ohne die Live-Datenquelle

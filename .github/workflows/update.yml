@@ -72,8 +72,8 @@ jobs:
       - name: Browser-Prüfung vor Veröffentlichung
         if: github.event_name != 'schedule'
         run: |
-          npx playwright install --with-deps chromium
-          npm run test:e2e -- --project=desktop
+          npx playwright install --with-deps chromium webkit
+          npm run test:e2e -- --project=desktop --project=webkit
 
       - name: Datenstand sichern
         run: |

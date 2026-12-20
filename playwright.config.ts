@@ -15,6 +15,7 @@ export default defineConfig({
     launchOptions: { channel: 'chromium' },
   },
   projects: [
+    { name: 'webkit', testMatch: '**/live-refresh.spec.ts', use: { ...devices['iPhone 13'], launchOptions: { channel: undefined } } },
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 1000 } } },
     { name: 'phone', use: { ...devices['iPhone 13'], defaultBrowserType: 'chromium' } },
     { name: 'small-phone-dark', use: { ...devices['iPhone SE'], defaultBrowserType: 'chromium', viewport: { width: 320, height: 640 }, colorScheme: 'dark' } },

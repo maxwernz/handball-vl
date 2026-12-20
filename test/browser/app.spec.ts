@@ -179,6 +179,12 @@ test('PWA manifest and deep-link assets resolve under the deployment path', asyn
   const manifest = await (await request.get(manifestURL!)).json();
   expect(manifest.short_name).toBe('Handball BW');
   expect(manifest.display).toBe('standalone');
+  await expect(page.locator('.brand-mark')).toHaveJSProperty('complete', true);
+  expect(await page.locator('.brand-mark').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  for (const icon of manifest.icons) {
+    const url = new URL(icon.src, new URL(manifestURL!, page.url()));
+    expect((await request.get(url.href)).status()).toBe(200);
+  }
   for (const selector of ['link[rel="icon"]', 'link[rel="apple-touch-icon"]']) {
     const href = await page.locator(selector).getAttribute('href');
     expect((await request.get(href!)).status()).toBe(200);

@@ -6,8 +6,9 @@ import { useEffect, useMemo, useRef } from 'react';
 import { keepPreviousData, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { H4A_BASE } from '../../../shared/h4a.ts';
 import type { EventType, Game, MatchEvent, PlayerLine, Report, TeamSheet } from '../../../shared/types.ts';
+import { requestJSON } from './requests.ts';
 
-const POLL_MS = 20_000;
+const POLL_MS = 10_000;
 
 interface RawMessage {
   /** Game clock in seconds. */
@@ -44,12 +45,9 @@ export interface LiveGame extends Pick<Report, 'home' | 'guest' | 'events'> {
 }
 
 async function call<T>(token: string, cmd: string, signal?: AbortSignal): Promise<T> {
-  const timeout = AbortSignal.timeout(12_000);
-  const res = await fetch(`${H4A_BASE}/service/if_ticker_data.php?token=${encodeURIComponent(token)}&cmd=${cmd}`, {
-    method: 'POST', signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-  });
-  if (!res.ok) throw Object.assign(new Error(`Fehler ${res.status}`), { status: res.status });
-  return res.json() as Promise<T>;
+  return requestJSON<T>(`${H4A_BASE}/service/if_ticker_data.php?token=${encodeURIComponent(token)}&cmd=${cmd}`, {
+    method: 'POST', cache: 'no-store', signal,
+  }, 8000);
 }
 
 // Messages read like "Tor für die Gastmannschaft durch die Nummer 95" or
@@ -251,7 +249,7 @@ function rememberResult(client: QueryClient, token: string, ticker: LiveGame) {
 /** Pause between two tickers of the conference, and the share of time one game may claim. */
 const CONFERENCE_GAP_MS = 1000;
 const CONFERENCE_MS_PER_GAME = 4000;
-const CONFERENCE_MIN_MS = 30_000;
+const CONFERENCE_MIN_MS = 12_000;
 
 /**
  * The tickers of several games at once, by game id. To stay gentle on h4a the
@@ -277,16 +275,26 @@ export function useConference(games: Game[]) {
         if (i) await new Promise((resolve) => setTimeout(resolve, CONFERENCE_GAP_MS));
         try {
           const messages = await messagesQuery(token)({ signal });
-          const teams = await client.fetchQuery({ queryKey: ['tickerTeams', token], queryFn: teamsQuery(token), staleTime: TEAMS_STALE_MS, retry: false }).catch(() => undefined);
-          if (messages.length) {
-            const ticker = parseTicker(messages, teams?.team_home ? teams : undefined);
-            result.set(game.id, ticker);
-            // Publish each received match immediately; a slow ticker later in
-            // the round must not hold back goals already received.
-            client.setQueryData(queryKey, new Map(result));
-            client.setQueryData(['ticker', token], messages);
-            if (ticker.phase === 'Ende') rememberResult(client, token, ticker);
-          }
+          if (!messages.length || signal.aborted) continue;
+          const teamKey = ['tickerTeams', token];
+          client.setQueryData(['ticker', token], messages);
+          const cached = client.getQueryData<RawTeams>(teamKey);
+          const ticker = parseTicker(messages, cached?.team_home ? cached : undefined);
+          result.set(game.id, ticker);
+          client.setQueryData(queryKey, new Map(result));
+          if (ticker.phase === 'Ende') rememberResult(client, token, ticker);
+          // Names are optional. Never hold a goal or the next match behind a roster.
+          void client.fetchQuery({ queryKey: teamKey, queryFn: teamsQuery(token), staleTime: TEAMS_STALE_MS, retry: false })
+            .then((teams) => {
+              if (signal.aborted || teams === cached || !teams.team_home) return;
+              // A newer round may already have updated other games.
+              client.setQueryData<Map<number, LiveGame>>(queryKey, (current) => {
+                if (!current || current.get(game.id) !== result.get(game.id)) return current;
+                const named = parseTicker(messages, teams);
+                result.set(game.id, named);
+                return new Map(current).set(game.id, named);
+              });
+            }).catch(() => {});
         } catch (error) {
           if (signal.aborted) throw signal.reason;
           if (error instanceof Error && 'status' in error && error.status === 429) break;
@@ -294,7 +302,7 @@ export function useConference(games: Game[]) {
           continue;
         }
       }
-      return result;
+      return new Map(result);
     },
     enabled: ticked.length > 0,
     retry: false,

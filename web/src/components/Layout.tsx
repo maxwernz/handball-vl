@@ -57,7 +57,7 @@ export function Layout() {
       <header className="app-header">
         <div className="header-inner">
           <NavLink to="/" className="brand" aria-label="Handball BW – Startseite">
-            <span className="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M8 8v16m16-16v16M8 16h16M12 8h8m-8 16h8" stroke="currentColor" strokeWidth="3" strokeLinecap="square"/><circle cx="16" cy="16" r="4" stroke="currentColor" strokeWidth="2"/></svg></span>
+            <img className="brand-mark" src={`${BASE}favicon.svg`} width="46" height="46" alt="" />
             <span>HANDBALL<span className="brand-region">BW</span></span>
           </NavLink>
           <nav className="desktop-nav" aria-label="Hauptnavigation">
@@ -70,7 +70,7 @@ export function Layout() {
       </header>
       <main id="main-content" className="page-shell" tabIndex={-1}>
         <AppStatus />
-        {stale && <div className="status-notice" role="status">Letzter Datenstand: {updated ?? 'unbekannt'} Uhr. Neue Ergebnisse werden geladen, sobald sie verfügbar sind.</div>}
+        {stale && <div className="status-notice" role="status">Spielplan vom {updated ?? 'unbekannt'} Uhr. Live-Stände werden separat geladen.</div>}
         {!index && indexPending ? <Loading /> : !index && indexError ? <ErrorBox error={indexError} /> : <Outlet />}
       </main>
       <footer className="app-footer">

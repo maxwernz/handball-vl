@@ -156,7 +156,6 @@ export function HomePage() {
   const favorites = useFavorites();
   const favoriteLeagues = useFavoriteLeagues();
   const favoriteIds = useFavoriteTeamIds();
-  const live = useLiveGames().filter((game) => game.status === 'live').length;
   const [editing, setEditing] = useState(false);
   const myLeagues = useMemo(() => (meta?.leagues ?? []).filter((league) => favoriteLeagues.includes(league.short)), [meta, favoriteLeagues]);
   const mine = useMemo(() => {
@@ -164,17 +163,30 @@ export function HomePage() {
     const ids = new Set(myLeagues.map((league) => league.id));
     return (game: Game) => ids.has(game.leagueId) || favoriteIds.has(game.homeId ?? -1) || favoriteIds.has(game.guestId ?? -1);
   }, [favoriteIds, myLeagues]);
+  const live = useLiveGames().filter((game) => game.status === 'live')
+    .sort((a, b) => Number(!!mine?.(b)) - Number(!!mine?.(a)));
   if (isPending) return <Loading />;
   if (!meta) return <ErrorBox error={error} />;
   if (!meta.leagues.length) return <Empty>Der Spielplan für diese Saison wird vorbereitet. Wähle oben eine andere Saison.</Empty>;
   const myTeams = (meta.teams ?? []).filter((team) => favoriteIds.has(team.id));
   const editFavorites = () => { setEditing(true); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   return <div>
-    <div className="page-heading"><div><p className="page-eyebrow">Baden-Württemberg · {meta.leagues.length} Ligen</p><h1 className="page-title">Dein Spieltag.</h1><p className="page-subtitle">Ergebnisse, Spielpläne und alles, was auf dem Feld passiert.</p></div><button className="button-secondary" onClick={() => setEditing(!editing)} aria-expanded={editing} aria-label="Favoriten bearbeiten"><Icon name="settings" size={17} /><span className="button-label">Favoriten</span></button></div>
+    <div className="page-heading"><div><p className="page-eyebrow">Baden-Württemberg · {meta.leagues.length} Ligen</p><h1 className="page-title">Dein Spieltag.</h1></div><button className="button-secondary" onClick={() => setEditing(!editing)} aria-expanded={editing} aria-label="Favoriten bearbeiten"><Icon name="settings" size={17} /><span className="button-label">Favoriten</span></button></div>
     <ImportBanner onImported={() => setEditing(false)} />
     {editing && <FavoritesSetup meta={meta} onDone={() => setEditing(false)} />}
+    {live.length > 0 && <section className="live-strip" aria-label="Laufende Spiele">
+      <Link to="/live" className="live-banner">
+        <LiveBadge /><span>{live.length} {live.length === 1 ? 'Spiel' : 'Spiele'}</span>
+        <span className="ml-auto">Zur Konferenz</span><Icon name="arrow" size={17} />
+      </Link>
+      <div className="live-rail">
+        {live.map((game) => <Link key={game.id} to={`/spiel/${game.id}`}>
+          <span><TeamLogo teamId={game.homeId} name={game.home} size={21} /><span className="truncate">{game.home}</span><strong>{game.homeGoals ?? '–'}</strong></span>
+          <span><TeamLogo teamId={game.guestId} name={game.guest} size={21} /><span className="truncate">{game.guest}</span><strong>{game.guestGoals ?? '–'}</strong></span>
+        </Link>)}
+      </div>
+    </section>}
     <LeagueShortcuts leagues={meta.leagues} />
-    {live > 0 && <Link to="/live" className="live-banner"><LiveBadge /><span>{live} {live === 1 ? 'Spiel läuft' : 'Spiele laufen'} gerade</span><Icon name="arrow" size={19} /></Link>}
     <div className="home-grid"><div className="min-w-0"><MatchCenter key={meta.season} meta={meta} mine={mine} onEditFavorites={editFavorites} /></div><aside className="home-sidebar" aria-label="Deine Teams und Ligen">
       <Section title="Deine Teams" action={mine ? <button className="text-action" onClick={editFavorites}>Bearbeiten</button> : undefined}>
         {myTeams.length ? <><div>{myTeams.slice(0, 6).map((team) => <Link key={team.id} to={`/team/${team.id}`} className="favorite-team"><TeamLogo teamId={team.id} name={team.name} size={30} /><span className="min-w-0 flex-1"><span className="favorite-team-name block">{team.name}</span><span className="mt-1 block text-[10px] text-(--color-ink-3)">{leagueLabel(meta.leagues.find((league) => league.id === team.leagueId)?.short ?? '')}</span></span><Icon name="chevron-right" size={15} className="text-(--color-ink-3)" /></Link>)}</div>{myTeams.length > 6 && <button className="text-action mt-2" onClick={() => setEditing(true)}>Alle {myTeams.length} Favoriten bearbeiten</button>}</> : <div className="favorite-prompt"><Icon name="star" size={22} className="mb-3 text-(--color-brand)" /><h3 className="text-sm font-semibold">Dein Verein. Direkt hier.</h3><p>Speichere deine Teams und finde ihre Spiele auf einen Blick.</p><button className="button-secondary" onClick={editFavorites}>Teams auswählen<Icon name="arrow" size={15} /></button></div>}

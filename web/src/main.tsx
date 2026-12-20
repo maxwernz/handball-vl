@@ -1,3 +1,4 @@
+import { listenForResume, refreshLive } from './lib/liveRefresh.ts';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router';
@@ -30,6 +31,15 @@ const queryClient = new QueryClient({
 });
 // These unobserved entries bridge the final whistle to the next published result.
 queryClient.setQueryDefaults(['tickerResult'], { gcTime: 24 * 3600_000, staleTime: Infinity });
+
+// A single restore may fire both pageshow and visibilitychange.
+let lastResume = 0;
+const stopResume = listenForResume(() => {
+  if (Date.now() - lastResume < 1500) return;
+  lastResume = Date.now();
+  void refreshLive(queryClient);
+});
+if (import.meta.hot) import.meta.hot.dispose(stopResume);
 
 const router = createBrowserRouter(
   [
