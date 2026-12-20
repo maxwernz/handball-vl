@@ -14,7 +14,7 @@ export default defineConfig({
     VitePWA({
       // Let people finish reading a match before activating an app update.
       registerType: 'prompt',
-      includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
+      includeAssets: ['favicon.svg', 'brand-mark.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Handball BW – Ergebnisse & Live',
         short_name: 'Handball BW',
@@ -33,9 +33,9 @@ export default defineConfig({
           { name: 'Teams & Spieler suchen', short_name: 'Suche', url: './suche' },
         ],
         icons: [
-          { src: 'icon-192.png?v=2', sizes: '192x192', type: 'image/png' },
-          { src: 'icon-512.png?v=2', sizes: '512x512', type: 'image/png' },
-          { src: 'icon-maskable-512.png?v=2', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'icon-192.png?v=3', sizes: '192x192', type: 'image/png' },
+          { src: 'icon-512.png?v=3', sizes: '512x512', type: 'image/png' },
+          { src: 'icon-maskable-512.png?v=3', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {

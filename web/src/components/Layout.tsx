@@ -57,7 +57,7 @@ export function Layout() {
       <header className="app-header">
         <div className="header-inner">
           <NavLink to="/" className="brand" aria-label="Handball BW – Startseite">
-            <img className="brand-mark" src={`${BASE}favicon.svg`} width="46" height="46" alt="" />
+            <img className="brand-mark" src={`${BASE}brand-mark.svg?v=3`} width="28" height="38" alt="" />
             <span>HANDBALL<span className="brand-region">BW</span></span>
           </NavLink>
           <nav className="desktop-nav" aria-label="Hauptnavigation">

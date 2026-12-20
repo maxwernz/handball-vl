@@ -66,7 +66,7 @@ main:focus { outline: none; }
 .app-header { position: sticky; top: 0; z-index: 30; padding-top: env(safe-area-inset-top); background: var(--color-header); color: white; }
 .header-inner { max-width: 1240px; height: 74px; margin: auto; padding: 0 32px; display: flex; align-items: center; gap: 36px; }
 .brand { display: flex; align-items: center; gap: 11px; font-size: 16px; font-weight: 850; letter-spacing: -.035em; white-space: nowrap; }
-.brand-mark { width: 46px; height: 46px; margin-inline: -6px; flex-shrink: 0; }
+.brand-mark { width: 28px; height: 38px; flex-shrink: 0; }
 .brand-region { margin-left: 5px; font-weight: 450; color: #b6c2ce; }
 .desktop-nav { align-self: stretch; display: none; align-items: stretch; gap: 26px; }
 .desktop-nav-item { display: inline-flex; position: relative; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #b6c2ce; transition: color .15s; }
@@ -219,7 +219,7 @@ main:focus { outline: none; }
 @media (max-width: 767px) {
   .header-inner { height: 62px; padding: 0 18px; gap: 10px; }
   .brand { font-size: 14px; gap: 9px; }
-  .brand-mark { width: 42px; height: 42px; }
+  .brand-mark { width: 25px; height: 34px; }
   .season-select, .season-label { max-width: 110px; font-size: 11px; }
   .gender-select { max-width: 96px; }
   .page-shell { padding: 25px 16px 0; }
